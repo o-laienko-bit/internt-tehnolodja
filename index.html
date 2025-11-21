@@ -1,63 +1,120 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="uk">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Registration Form</title>
-<link rel="stylesheet" href="style.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Система Web-безпеки</title>
+    <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header></header>
-<main>
-  <div class="pop-up hidden" id="popup">
-    <div class="pop-up-content">
-      <span class="close-button" id="closePopup">&times;</span>
-      <h2>Success</h2>
-      <p>Registration successful!</p>
-      <div class="user-name" id="userNameDisplay"></div>
-      <button class="close" id="closeBtn">Close</button>
-    </div>
-  </div>
 
-  <form id="form" novalidate>
-    <fieldset>
-      <legend>Personal Information</legend>
-      
-      <div class="input-group">
-        <label for="name">First Name:</label>
-        <input type="text" id="name" name="name" placeholder="Введіть ім'я" required />
-        <span class="error-message" id="error-name"></span>
-      </div>
+    <!-- Навігація (з'являється тільки після входу) -->
+    <nav id="navbar" class="hidden">
+        <div class="nav-content">
+            <span id="currentUserEmail">user@example.com</span>
+            <button id="logoutBtn">Вийти</button>
+        </div>
+    </nav>
 
-      <div class="input-group">
-        <label for="surname">Last Name:</label>
-        <input type="text" id="surname" name="surname" placeholder="Введіть прізвище" required />
-        <span class="error-message" id="error-surname"></span>
-      </div>
+    <main>
+        <!-- СТОРІНКА 1: Авторизація / Реєстрація -->
+        <section id="auth-page">
+            <div class="form-container">
+                <h2 id="formTitle">Реєстрація</h2>
+                
+                <form id="authForm" novalidate>
+                    <!-- Перемикач Вхід/Реєстрація -->
+                    <div class="auth-switch">
+                        <button type="button" id="showLoginBtn">Вхід</button>
+                        <button type="button" id="showRegisterBtn" class="active">Реєстрація</button>
+                    </div>
 
-      <div class="input-group">
-        <label for="email">Gmail:</label>
-        <input type="email" id="email" name="email" placeholder="example@gmail.com" required />
-        <span class="error-message" id="error-email"></span>
-      </div>
+                    <div class="input-group" id="nameGroup">
+                        <label for="firstName">Ім'я:</label>
+                        <input type="text" id="firstName" name="firstName" placeholder="Іван">
+                        <span class="error-message" id="error-firstName"></span>
+                    </div>
 
-      <div class="input-group">
-        <label for="password">Password:</label>
-        <input type="password" id="password" name="password" required />
-        <span class="error-message" id="error-password"></span>
-      </div>
+                    <div class="input-group" id="surnameGroup">
+                        <label for="lastName">Прізвище:</label>
+                        <input type="text" id="lastName" name="lastName" placeholder="Петренко">
+                        <span class="error-message" id="error-lastName"></span>
+                    </div>
 
-      <div class="checkbox-group">
-        <input type="checkbox" id="showPass">
-        <label for="showPass" style="display:inline; margin-bottom:0;">Show Password</label>
-      </div>
+                    <div class="input-group">
+                        <label for="email">Email:</label>
+                        <input type="email" id="email" name="email" placeholder="example@gmail.com" required>
+                        <span class="error-message" id="error-email"></span>
+                    </div>
 
-    </fieldset>
-    <br />
-    <button type="submit" id="submitBtn" disabled>Submit</button>
-  </form>
-</main>
-<footer></footer>
-<script type="module" src="./index.js"></script>
+                    <div class="input-group">
+                        <label for="password">Пароль:</label>
+                        <input type="password" id="password" name="password" required>
+                        <span class="error-message" id="error-password"></span>
+                    </div>
+
+                    <div class="checkbox-group">
+                        <input type="checkbox" id="showPass">
+                        <label for="showPass">Показати пароль</label>
+                    </div>
+
+                    <button type="submit" id="submitBtn">Зареєструватися</button>
+                </form>
+            </div>
+        </section>
+
+        <!-- СТОРІНКА 2: Кабінет Користувача -->
+        <section id="user-page" class="hidden">
+            <div class="content-card">
+                <h2>Вітаємо, Користувач!</h2>
+                <div class="info-block">
+                    <h3>Про Симетричне Шифрування</h3>
+                    <p>
+                        <strong>Симетричне шифрування</strong> — це спосіб шифрування, в якому для шифрування та розшифрування інформації використовується один і той самий криптографічний ключ.
+                    </p>
+                    <p>
+                        У нашому застосунку, коли ви реєструвалися, ваші дані були зашифровані спеціальним алгоритмом (XOR + Base64) перед збереженням у базу даних браузера (Local Storage).
+                    </p>
+                    <p>
+                        Ключ шифрування: <code>SECRET_KEY</code> (у навчальних цілях).
+                        <br>
+                        <em>Це гарантує, що навіть якщо хтось отримає доступ до сховища, він побачить лише набір символів, а не ваші реальні дані.</em>
+                    </p>
+                </div>
+                <div class="user-data-display">
+                    <h3>Ваші зашифровані дані (з LocalStorage):</h3>
+                    <pre id="userEncryptedData"></pre>
+                </div>
+            </div>
+        </section>
+
+        <!-- СТОРІНКА 3: Панель Адміністратора -->
+        <section id="admin-page" class="hidden">
+            <div class="content-card full-width">
+                <h2>Панель Адміністратора</h2>
+                <p>Тут відображаються розшифровані дані всіх користувачів із LocalStorage.</p>
+                
+                <div class="table-responsive">
+                    <table id="usersTable">
+                        <thead>
+                            <tr>
+                                <th>Ім'я</th>
+                                <th>Прізвище</th>
+                                <th>Email</th>
+                                <th>Зашифрований Пароль</th>
+                                <th>Роль</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- Дані будуть додані через JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script type="module" src="index.js"></script>
 </body>
 </html>

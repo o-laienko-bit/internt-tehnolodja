@@ -1,165 +1,261 @@
-import SuccessReg from './alfabet/success-reg.js';
+// --- 1. МОДУЛЬ ШИФРУВАННЯ (Symmetric Encryption) ---
+class Cipher {
+    constructor(secretKey) {
+        this.secretKey = secretKey;
+    }
 
-// Елементи форми
-const form = document.querySelector('#form');
-const nameInput = document.querySelector('#name');
-const surnameInput = document.querySelector('#surname');
-const emailInput = document.querySelector('#email');
-const passwordInput = document.querySelector('#password');
-const showPassCheckbox = document.querySelector('#showPass');
-const submitBtn = document.querySelector('#submitBtn');
+    // XOR шифрування + Base64 кодування
+    encrypt(text) {
+        let result = '';
+        for (let i = 0; i < text.length; i++) {
+            // XOR кожного символу з символом ключа
+            result += String.fromCharCode(text.charCodeAt(i) ^ this.secretKey.charCodeAt(i % this.secretKey.length));
+        }
+        // Кодуємо в Base64, щоб можна було зберегти як рядок
+        return btoa(result);
+    }
 
-// Елементи попапу
-const popup = document.querySelector('#popup');
-const closePopupBtn = document.querySelector('#closePopup');
-const closeBtn = document.querySelector('#closeBtn');
-const userNameDisplay = document.querySelector('#userNameDisplay');
-
-// Об'єкт класу SuccessReg (якщо файл існує)
-let successReg;
-try {
-    successReg = new SuccessReg();
-} catch (e) {
-    console.warn("SuccessReg module not found or failed to load.");
+    // Декодування Base64 + XOR розшифрування
+    decrypt(encodedText) {
+        let text = atob(encodedText);
+        let result = '';
+        for (let i = 0; i < text.length; i++) {
+            result += String.fromCharCode(text.charCodeAt(i) ^ this.secretKey.charCodeAt(i % this.secretKey.length));
+        }
+        return result;
+    }
 }
 
-// 1. Функція показу/приховування пароля
-showPassCheckbox.addEventListener('change', () => {
-    if (showPassCheckbox.checked) {
-        passwordInput.type = 'text';
-    } else {
-        passwordInput.type = 'password';
-    }
-});
+const cipher = new Cipher("SECRET_LAB_KEY_123"); // Симетричний ключ
 
-// 2. Логіка валідації
+// --- 2. УПРАВЛІННЯ "БАЗОЮ ДАНИХ" (LocalStorage) ---
+
+// Ініціалізація БД (Створення адміна, якщо немає)
+function initDatabase() {
+    const users = JSON.parse(localStorage.getItem('usersData')) || [];
+    
+    // Перевіряємо, чи є адмін
+    const adminExists = users.some(u => cipher.decrypt(u.email) === 'admin@admin.com');
+    
+    if (!adminExists) {
+        const adminUser = {
+            firstName: cipher.encrypt('Admin'),
+            lastName: cipher.encrypt('System'),
+            email: cipher.encrypt('admin@admin.com'),
+            password: cipher.encrypt('Admin123!'), // В реальності паролі хешують, а не шифрують, але для лаби ок
+            role: 'admin'
+        };
+        users.push(adminUser);
+        localStorage.setItem('usersData', JSON.stringify(users));
+        console.log("Admin initialized");
+    }
+}
+
+initDatabase();
+
+// --- 3. UI ТА ВАЛІДАЦІЯ ---
+
+const views = {
+    auth: document.getElementById('auth-page'),
+    admin: document.getElementById('admin-page'),
+    user: document.getElementById('user-page'),
+    nav: document.getElementById('navbar')
+};
+
+const form = document.getElementById('authForm');
+const inputs = {
+    firstName: document.getElementById('firstName'),
+    lastName: document.getElementById('lastName'),
+    email: document.getElementById('email'),
+    password: document.getElementById('password')
+};
+const submitBtn = document.getElementById('submitBtn');
+const switchBtns = {
+    login: document.getElementById('showLoginBtn'),
+    register: document.getElementById('showRegisterBtn')
+};
+
+let isLoginMode = false; // Режим: false = реєстрація, true = вхід
+
+// Перемикання режимів Вхід/Реєстрація
+function toggleAuthMode(loginMode) {
+    isLoginMode = loginMode;
+    
+    if (isLoginMode) {
+        switchBtns.login.classList.add('active');
+        switchBtns.register.classList.remove('active');
+        document.getElementById('formTitle').textContent = "Вхід в систему";
+        document.getElementById('submitBtn').textContent = "Увійти";
+        
+        // Ховаємо поля, непотрібні для логіну
+        document.getElementById('nameGroup').classList.add('hidden');
+        document.getElementById('surnameGroup').classList.add('hidden');
+        
+        // При вході валідація спрощена, розблоковуємо кнопку
+        submitBtn.disabled = false;
+    } else {
+        switchBtns.register.classList.add('active');
+        switchBtns.login.classList.remove('active');
+        document.getElementById('formTitle').textContent = "Реєстрація";
+        document.getElementById('submitBtn').textContent = "Зареєструватися";
+        
+        document.getElementById('nameGroup').classList.remove('hidden');
+        document.getElementById('surnameGroup').classList.remove('hidden');
+        submitBtn.disabled = true;
+    }
+    // Очистити помилки
+    document.querySelectorAll('.error-message').forEach(el => el.textContent = '');
+    document.querySelectorAll('input').forEach(el => el.classList.remove('valid', 'invalid'));
+}
+
+switchBtns.login.addEventListener('click', () => toggleAuthMode(true));
+switchBtns.register.addEventListener('click', () => toggleAuthMode(false));
+
+// Валідація (та сама, що і раніше)
 const patterns = {
-    // Англ або Укр літери, перша - велика.
-    // ^[A-ZА-ЯІЇЄҐ] - початок з великої
-    // [a-zа-яіїєґA-ZА-ЯІЇЄҐ]*$ - далі будь-які літери
     name: /^[A-ZА-ЯІЇЄҐ][a-zа-яіїєґA-ZА-ЯІЇЄҐ]*$/, 
-    surname: /^[A-ZА-ЯІЇЄҐ][a-zа-яіїєґA-ZА-ЯІЇЄҐ]*$/,
     email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 };
 
-// Функція перевірки окремого поля
-function validateInput(field, regex, errorElementId, type) {
+function validateInput(field, type) {
+    if (isLoginMode) return; // Не валідувати жорстко при вході
+
     const value = field.value;
-    const errorElement = document.getElementById(errorElementId);
+    const errorElement = document.getElementById(`error-${field.name}`);
     let isValid = true;
-    let errorMessage = "";
+    let msg = "";
 
-    // Логіка для Пароля (складна перевірка)
     if (type === 'password') {
-        if (value.length < 8) {
+        if (value.length < 8 || !/[A-Z]/.test(value) || !/[a-z]/.test(value) || !/\d/.test(value) || !/[!@#$%^&*]/.test(value)) {
             isValid = false;
-            errorMessage = "Мінімум 8 символів.";
-        } else if (!/[A-Z]/.test(value)) {
-            isValid = false;
-            errorMessage = "Має містити хоча б одну велику літеру.";
-        } else if (!/[a-z]/.test(value)) {
-            isValid = false;
-            errorMessage = "Має містити хоча б одну маленьку літеру.";
-        } else if (!/\d/.test(value)) {
-            isValid = false;
-            errorMessage = "Має містити хоча б одну цифру.";
-        } else if (!/[!@#$%^&*]/.test(value)) {
-            isValid = false;
-            errorMessage = "Має містити спец. символ (!@#$%^&*).";
+            msg = "Мін 8 симв, Велика, мала, цифра, спец.символ";
         }
-    } 
-    // Логіка для Ім'я та Прізвища
-    else if (type === 'name' || type === 'surname') {
-        if (!regex.test(value)) {
+    } else if (type === 'name') {
+        if (!patterns.name.test(value)) {
             isValid = false;
-            errorMessage = "Має починатися з великої літери (лише букви).";
+            msg = "З великої літери, тільки букви";
         }
-    }
-    // Логіка для Email
-    else if (type === 'email') {
-        if (!regex.test(value)) {
+    } else if (type === 'email') {
+        if (!patterns.email.test(value)) {
             isValid = false;
-            errorMessage = "Невірний формат e-mail.";
+            msg = "Невірний формат e-mail";
         }
     }
 
-    // Візуалізація результату
-    if (isValid && value.length > 0) {
-        field.classList.add('valid');
-        field.classList.remove('invalid');
-        errorElement.textContent = "";
-    } else if (!isValid && value.length > 0) {
-        field.classList.add('invalid');
-        field.classList.remove('valid');
-        errorElement.textContent = errorMessage;
-    } else {
-        // Якщо поле пусте
-        field.classList.remove('valid');
-        field.classList.remove('invalid');
-        errorElement.textContent = "";
-    }
-
+    errorElement.textContent = isValid ? "" : msg;
+    field.classList.toggle('valid', isValid);
+    field.classList.toggle('invalid', !isValid);
+    
     checkFormValidity();
 }
 
-// 3. Перевірка всієї форми для активації кнопки
 function checkFormValidity() {
-    // Перевіряємо, чи всі поля мають клас 'valid'
-    const inputs = [nameInput, surnameInput, emailInput, passwordInput];
-    const allValid = inputs.every(input => input.classList.contains('valid'));
-
-    if (allValid) {
-        submitBtn.removeAttribute('disabled');
-    } else {
-        submitBtn.setAttribute('disabled', 'true');
-    }
+    if (isLoginMode) return;
+    const fields = [inputs.firstName, inputs.lastName, inputs.email, inputs.password];
+    const allValid = fields.every(input => input.classList.contains('valid'));
+    submitBtn.disabled = !allValid;
 }
 
-// 4. Додавання слухачів подій (Live Validation)
-nameInput.addEventListener('input', () => validateInput(nameInput, patterns.name, 'error-name', 'name'));
-surnameInput.addEventListener('input', () => validateInput(surnameInput, patterns.surname, 'error-surname', 'surname'));
-emailInput.addEventListener('input', () => validateInput(emailInput, patterns.email, 'error-email', 'email'));
-passwordInput.addEventListener('input', () => validateInput(passwordInput, null, 'error-password', 'password'));
+// Слухачі валідації
+inputs.firstName.addEventListener('input', () => validateInput(inputs.firstName, 'name'));
+inputs.lastName.addEventListener('input', () => validateInput(inputs.lastName, 'name'));
+inputs.email.addEventListener('input', () => validateInput(inputs.email, 'email'));
+inputs.password.addEventListener('input', () => validateInput(inputs.password, 'password'));
 
-// 5. Обробка відправки форми
-form.addEventListener('submit', (event) => {
-    event.preventDefault();
+// Показати пароль
+document.getElementById('showPass').addEventListener('change', (e) => {
+    inputs.password.type = e.target.checked ? 'text' : 'password';
+});
 
-    // Фінальна перевірка перед відправкою
-    if (!submitBtn.disabled) {
-        const formData = {
-            firstName: nameInput.value,
-            lastName: surnameInput.value,
-            email: emailInput.value,
-            password: passwordInput.value
-        };
+// --- 4. ОБРОБКА ФОРМИ ---
 
-        // Вивід у консоль та alert
-        console.log("Form Data:", formData);
-        alert(`Дані валідні!\nІм'я: ${formData.firstName}\nПрізвище: ${formData.lastName}`);
+form.addEventListener('submit', (e) => {
+    e.preventDefault();
 
-        // Робота з класом SuccessReg (з вашого коду)
-        if (successReg) {
-            successReg.writeName(nameInput.value);
+    const emailVal = inputs.email.value;
+    const passVal = inputs.password.value;
+    const users = JSON.parse(localStorage.getItem('usersData')) || [];
+
+    if (isLoginMode) {
+        // --- ЛОГІКА ВХОДУ ---
+        // Шукаємо користувача (дешифруємо email кожного для перевірки)
+        const user = users.find(u => cipher.decrypt(u.email) === emailVal && cipher.decrypt(u.password) === passVal);
+
+        if (user) {
+            loginUser(user);
+        } else {
+            alert("Невірний логін або пароль!");
         }
 
-        // Відображення попапу (якщо треба, інакше просто алерт)
-        userNameDisplay.textContent = `${nameInput.value} ${surnameInput.value}`;
-        popup.classList.remove('hidden');
+    } else {
+        // --- ЛОГІКА РЕЄСТРАЦІЇ ---
+        // Перевірка чи існує
+        const exists = users.some(u => cipher.decrypt(u.email) === emailVal);
+        if (exists) {
+            alert("Користувач з таким email вже існує!");
+            return;
+        }
+
+        // Створення об'єкта з ЗАШИФРОВАНИМИ даними
+        const newUser = {
+            firstName: cipher.encrypt(inputs.firstName.value),
+            lastName: cipher.encrypt(inputs.lastName.value),
+            email: cipher.encrypt(emailVal),
+            password: cipher.encrypt(passVal),
+            role: 'user' // Звичайний користувач
+        };
+
+        users.push(newUser);
+        localStorage.setItem('usersData', JSON.stringify(users));
+        
+        alert("Реєстрація успішна! Тепер увійдіть.");
+        toggleAuthMode(true); // Перемикаємо на вхід
     }
 });
 
-// Логіка закриття попапу
-const closePopup = () => {
-    popup.classList.add('hidden');
-    // Очищення форми після успішної реєстрації
-    form.reset();
-    [nameInput, surnameInput, emailInput, passwordInput].forEach(el => {
-        el.classList.remove('valid');
-        el.classList.remove('invalid');
-    });
-    submitBtn.setAttribute('disabled', 'true');
-};
+// --- 5. УПРАВЛІННЯ СЕСІЄЮ ТА СТОРІНКАМИ ---
 
-closePopupBtn.addEventListener('click', closePopup);
-closeBtn.addEventListener('click', closePopup);
+function loginUser(user) {
+    // Ховаємо auth, показуємо навігацію
+    views.auth.classList.add('hidden');
+    views.nav.classList.remove('hidden');
+    document.getElementById('currentUserEmail').textContent = cipher.decrypt(user.email);
+
+    if (user.role === 'admin') {
+        renderAdminPage();
+        views.admin.classList.remove('hidden');
+    } else {
+        renderUserPage(user);
+        views.user.classList.remove('hidden');
+    }
+}
+
+function renderAdminPage() {
+    const users = JSON.parse(localStorage.getItem('usersData')) || [];
+    const tbody = document.querySelector('#usersTable tbody');
+    tbody.innerHTML = '';
+
+    users.forEach(u => {
+        const tr = document.createElement('tr');
+        // Адмін бачить розшифровані дані
+        tr.innerHTML = `
+            <td>${cipher.decrypt(u.firstName)}</td>
+            <td>${cipher.decrypt(u.lastName)}</td>
+            <td>${cipher.decrypt(u.email)}</td>
+            <td style="font-family:monospace; color:red;">${u.password.substring(0, 10)}...</td>
+            <td>${u.role}</td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
+function renderUserPage(user) {
+    const display = document.getElementById('userEncryptedData');
+    // Показуємо користувачу, як виглядають його дані в базі
+    display.textContent = JSON.stringify(user, null, 2);
+}
+
+// Вихід
+document.getElementById('logoutBtn').addEventListener('click', () => {
+    location.reload(); // Просте перезавантаження для виходу
+});
