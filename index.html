@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Registration Form</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header></header>
+<main>
+  <div class="pop-up hidden" id="popup">
+    <div class="pop-up-content">
+      <span class="close-button" id="closePopup">&times;</span>
+      <h2>Success</h2>
+      <p>Registration successful!</p>
+      <div class="user-name" id="userNameDisplay"></div>
+      <button class="close" id="closeBtn">Close</button>
+    </div>
+  </div>
+
+  <form id="form" novalidate>
+    <fieldset>
+      <legend>Personal Information</legend>
+      
+      <div class="input-group">
+        <label for="name">First Name:</label>
+        <input type="text" id="name" name="name" placeholder="Введіть ім'я" required />
+        <span class="error-message" id="error-name"></span>
+      </div>
+
+      <div class="input-group">
+        <label for="surname">Last Name:</label>
+        <input type="text" id="surname" name="surname" placeholder="Введіть прізвище" required />
+        <span class="error-message" id="error-surname"></span>
+      </div>
+
+      <div class="input-group">
+        <label for="email">Gmail:</label>
+        <input type="email" id="email" name="email" placeholder="example@gmail.com" required />
+        <span class="error-message" id="error-email"></span>
+      </div>
+
+      <div class="input-group">
+        <label for="password">Password:</label>
+        <input type="password" id="password" name="password" required />
+        <span class="error-message" id="error-password"></span>
+      </div>
+
+      <div class="checkbox-group">
+        <input type="checkbox" id="showPass">
+        <label for="showPass" style="display:inline; margin-bottom:0;">Show Password</label>
+      </div>
+
+    </fieldset>
+    <br />
+    <button type="submit" id="submitBtn" disabled>Submit</button>
+  </form>
+</main>
+<footer></footer>
+<script type="module" src="./index.js"></script>
+</body>
+</html>
